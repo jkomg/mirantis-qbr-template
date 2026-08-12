@@ -31,6 +31,94 @@ not by default.
 user's record visibility. Roadmap says per-user OAuth. Needs settling before
 this goes wider than one person.
 
+## Where the work is tracked (2026-08-11)
+
+| | |
+|---|---|
+| Program / status | Atlassian Home project **MIRAN5-157** "SDM AI Projects" (team: SDM AI) |
+| Delivery board | Jira **SDMAI** — 7 epics (workstreams), 51 issues, `Blocks` links wired |
+| Docs | Confluence personal space `~7120204a5a177ab1c4441ea53a5d4634c5a7ff` → **SDM AI Tools** |
+| Compliance page | Child of QBR Generator — **unpublished draft**, restrict before publishing |
+| Portfolio source | Google Sheet "SDM AI Tools — End State" (7 workstreams) |
+
+Jira epics: SDMAI-1 QBR Deck Engine · -2 Salesforce Data Population · -3 SLA Report
+· -4 Account Health Review · -5 Customer Comms (Blocked) · -6 Governance Reporting
+· -7 Continuous Improvement.
+
+**Two root blockers gate almost everything:** SDMAI-28 (SLA scoring questions for
+Daniil) and SDMAI-17 (route to request permission to experiment). SDMAI-13
+(rotate the live provider keys) blocks nothing but is the most urgent item on the
+board.
+
+**Sheet contradiction, unresolved:** the workstream sheet still carries "Claude/Gemini
+draft from TAM-entered narrative + aggregate metrics." That is neither what was built
+(TAM narrative is dropped, no external provider path exists) nor consistent with the
+"no AI use" basis of the privacy assessment. Reconcile before it reaches an outside
+audience.
+
+## AI generator — compliance posture (2026-08-11)
+
+Working from `QBR-TEST-PLAN.md` + `CLAUDE-CODE-HANDOFF.md`. Phase 0 code
+remediation done; Phase 3 projection layer built. **AI-assisted work — record in
+SC-5980 and commit messages per §7.7; human review required per §6.4.**
+
+**Standing rule:** only `demo-*.json` from `scripts/make-sla-fixtures.py` may
+reach a model. Not `accounts/*`, not `demo/meridian-financial-solutions.json`,
+not a live pull. Now enforced in code — `/review` rejects any payload where
+`projection.is_synthetic()` is false (403).
+
+Decisions taken:
+
+- `_call_openai` / `_call_anthropic` **deleted** from `review.py`, not commented
+  out. `_compact_context` deleted too — it assembled stakeholders, renewal
+  sponsor and SF free text. `projection.project()` supersedes it.
+- Backends now register into `review._BACKENDS`, selected by `QBR_LLM_BACKEND`.
+  Nothing is registered, so `review_available()` is False and the module fails
+  closed. No outbound HTTP helper remains in `review.py`.
+- `projection.py` drops **all** free text, TAM-authored as well as
+  Salesforce-authored. A scanner cannot recognise a person's name it has never
+  seen; enum facets and counts survive instead. Costs some synthesis quality —
+  revisit only with an explicit opt-in.
+- Pseudonym secret is never auto-generated (`PROJECTION_HMAC_SECRET` or
+  `PROJECTION_SECRET_FILE`, else raise) or cross-quarter comparison breaks.
+
+Open, not decided unilaterally:
+
+- **0.4** Provider keys still live at OpenAI/Anthropic. Deleting them locally
+  is not revoking them — rotate at the provider.
+- **0.6** `CONTRACT_RESPONSE_MINS` / `CONTRACT_NEXT_UPDATE_MINS` are internal SLA
+  commitments in a public repo. Private repo vs uncommitted config.
+- **0.2** `demo/meridian-financial-solutions.json` — note that the `.gitignore`
+  entry is the *literal path*, so renaming it in place un-ignores it.
+
+**Fixture generator: fixed 2026-08-11 (SDMAI-8).** `SLA_BOUND` and
+`FIRST_RESPONSE_TARGET_MINS` had gone missing in a refactor, so every account
+with `cases > 0` raised `NameError`. Restored, and **verified byte-identical**
+against the pre-regression fixtures on disk — which also satisfies plan item 2.1
+(determinism) more strongly than it asked, since the match holds across a code
+change as well as a re-run.
+
+The values were derived, not guessed: the on-disk fixtures report 69 bound cases
+against a mix of p1=11, p2=58, p3=188, p4=127, and 69 == p1 + p2 exactly. So
+`SLA_BOUND` is P1/P2 only. `FIRST_RESPONSE_TARGET_MINS` is the OpsCare column,
+matching the hand-written rows in `edge_case_rows()`.
+
+**Still open, and now cleanly separable:** the module docstring and this file both
+claim scoring widened to all four severities, while `read_row()` /
+`validate_payload()` enforce P1/P2 and will raise otherwise. That is a real
+product question for SC-5980 — but it no longer blocks anything, because the
+generator runs. Do not "resolve" it by editing the constant; that silently
+changes every fixture.
+
+**Still open (SDMAI-9):** `spec.live_target_mins` / `spec.no_live_target_rate`
+are never read and no `slaScoring` block is built, so plan item 2.3's
+`targetMismatches` check cannot pass as written.
+
+**Schema gap by design:** `projection.PAYLOAD_SCHEMA` was enumerated against the
+fixtures. A live `mirantis.py` payload will raise `ProjectionError` on fields the
+fixtures never build (`sourceReview.slaScoring` at least). Reconcile against
+`map_source_review()` in Phase 4.1 — the raise is the control working.
+
 ## Repo / stack
 
 - Path: `/Users/jkennedy/Projects/Mirantis QBR template design`
