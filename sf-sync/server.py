@@ -27,6 +27,7 @@ from flask_cors import CORS
 from simple_salesforce import SalesforceError
 
 import oauth
+import projection
 import review
 import sync
 
@@ -351,13 +352,33 @@ def review_account():
     if not review.review_available():
         return jsonify({
             "error": (
-                "AI review is not configured. Add OPENAI_API_KEY or ANTHROPIC_API_KEY "
-                "to .env and restart sf-sync."
+                "AI review has no policy-cleared backend. Direct-to-provider calls were "
+                "removed under SC-5980; set QBR_LLM_BACKEND once a backend is registered."
             ),
             "reviewAvailable": False,
         }), 503
+    if not projection.is_synthetic(payload):
+        # SC-5980 standing rule. Ollama has not cleared Vendor Onboarding, so the
+        # only legal model input is a synthetic fixture. Enforced here rather than
+        # left to operator discipline.
+        return jsonify({
+            "error": (
+                "Refusing to send a non-synthetic payload to a model. Until Vendor "
+                "Onboarding clears a backend, only demo-*.json fixtures from "
+                "scripts/make-sla-fixtures.py may be used as model input."
+            ),
+            "reviewAvailable": True,
+        }), 403
     try:
-        result = review.generate_review(payload)
+        projected, _ = projection.project(payload)
+    except projection.ProjectionRefused as e:
+        app.logger.warning("projection refused the payload: %s", e)
+        return jsonify({"error": f"Projection refused: {e}", "reviewAvailable": True}), 403
+    except projection.ProjectionError as e:
+        app.logger.warning("projection rejected the payload schema: %s", e)
+        return jsonify({"error": f"Projection schema error: {e}", "reviewAvailable": True}), 422
+    try:
+        result = review.generate_review(projected)
     except Exception as e:
         app.logger.exception("AI review failed")
         return jsonify({"error": f"{type(e).__name__}: {e}"}), 502
