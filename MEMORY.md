@@ -45,10 +45,10 @@ Jira epics: SDMAI-1 QBR Deck Engine · -2 Salesforce Data Population · -3 SLA R
 · -4 Account Health Review · -5 Customer Comms (Blocked) · -6 Governance Reporting
 · -7 Continuous Improvement.
 
-**Two root blockers gate almost everything:** SDMAI-28 (SLA scoring questions for
-Daniil) and SDMAI-17 (route to request permission to experiment). SDMAI-13
-(rotate the live provider keys) blocks nothing but is the most urgent item on the
-board.
+**One root blocker now gates Phase 4:** SDMAI-17, the route to request permission
+to experiment locally. SDMAI-28 (SLA scoring questions for Daniil) is a real
+product question but no longer blocks anything — the fixture generator runs.
+SDMAI-13 closed as a non-issue; see below.
 
 **Sheet contradiction, unresolved:** the workstream sheet still carries "Claude/Gemini
 draft from TAM-entered narrative + aggregate metrics." That is neither what was built
@@ -84,10 +84,21 @@ Decisions taken:
 
 Open, not decided unilaterally:
 
-- **0.4** Provider keys still live at OpenAI/Anthropic. Deleting them locally
-  is not revoking them — rotate at the provider.
+- ~~**0.4** Provider keys~~ **Closed as a non-issue (SDMAI-13).** No key value
+  ever existed in the repo — only references by variable name, which are not
+  secrets. `.env` was never tracked, nothing is in git history, the OpenAI account
+  has no active keys, and the local `.env` scan came back clean. The source plan
+  asserted "personal API keys from `.env`" and that was carried forward here
+  uncritically for most of a session. The real defect was the egress *capability*,
+  removed under SDMAI-14.
 - **0.6** `CONTRACT_RESPONSE_MINS` / `CONTRACT_NEXT_UPDATE_MINS` are internal SLA
   commitments in a public repo. Private repo vs uncommitted config.
+- **LiteLLM is not a shortcut (confirmed 2026-08-11).** The Mirantis gateway
+  proxies to Anthropic/OpenAI rather than serving an internal model. It passes
+  §5.1 (corporate not personal account) but fails the assessment's
+  no-third-party-vendors basis. §6.2 workstation approval applies to the local
+  model instead. Two separate tests — do not conflate them. Local Ollama remains
+  the plan until the gateway's clearance tier is established.
 - **0.2** `demo/meridian-financial-solutions.json` — note that the `.gitignore`
   entry is the *literal path*, so renaming it in place un-ignores it.
 
@@ -141,8 +152,10 @@ SF_DOMAIN=mirantis--mkeops.sandbox.my
 SYNC_VERSION=v0.6
 ```
 
-Optional AI review: `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` →
-`/health` reports `reviewAvailable: true`.
+AI review: **no provider keys.** `review.py` has no direct-to-provider path;
+backends register into `review._BACKENDS` and are selected by `QBR_LLM_BACKEND`.
+Nothing is registered, so `/health` reports `reviewAvailable: false` and `/review`
+returns 503. `PROJECTION_HMAC_SECRET` is required once a backend exists.
 
 ## Best sandbox account
 
