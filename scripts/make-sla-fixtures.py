@@ -95,6 +95,38 @@ CONTRACT_RESPONSE_MINS: Dict[str, Dict[str, int]] = {
 }
 CONTRACT_REFERENCE = "Confluence 'Service Level Management' (space 2S, page 884343127)"
 
+# Which severities carry a scored first-response commitment. P1/P2 only.
+#
+# Restored 2026-08-11 after both this and FIRST_RESPONSE_TARGET_MINS went missing
+# in a refactor, leaving `synth_cases()` raising NameError on any account with
+# cases. The values are not a guess:
+#
+#   * `read_row()` documents that boundness requires a P1/P2 bucket, and
+#     `validate_payload()` raises if P3/P4 rows enter the scored denominator, so
+#     no other value can pass this file's own self-checks.
+#   * The fixtures already on disk, generated before the regression, report 69
+#     bound cases against a severity mix of p1=11, p2=58, p3=188, p4=127.
+#     69 == p1 + p2 exactly.
+#
+# NOTE, still open: the module docstring above and MEMORY.md both describe
+# scoring widened to all four severities, which is what `mirantis.py` is said to
+# do. This file enforces P1/P2. That divergence is a real product question for
+# SC-5980 — but it is separate from the defect, and resolving it here by guessing
+# would have silently changed every fixture. Left as-is deliberately.
+SLA_BOUND: Dict[str, bool] = {
+    "Sev 1": True,
+    "Sev 2": True,
+    "Sev 3": False,
+    "Sev 4": False,
+}
+
+# The response target written onto a generated milestone. Tier-independent: only
+# P1/P2 rows reach it (gated by SLA_BOUND), and the per-account
+# `live_target_mins` overrides exist to model a process enforcing something the
+# contract table does not document. These are the OpsCare column, matching the
+# hand-written rows in `edge_case_rows()` which use 30 for Sev 1 and 120 for Sev 2.
+FIRST_RESPONSE_TARGET_MINS: Dict[str, int] = dict(CONTRACT_RESPONSE_MINS[TIER_OPSCARE])
+
 # mirantis.py TARGET_SOURCE_* — which of the two targets a row is reporting.
 TARGET_SOURCE_LIVE = "CaseMilestone.TargetResponseInMins"
 TARGET_SOURCE_CONTRACT = "contract"
