@@ -1,10 +1,90 @@
 # Session memory — Cursor / resume after reboot
 
-Last updated: 2026-07-29
+Last updated: 2026-08-26
 
 Shared with Claude via `CLAUDE.md` → points here. Durable invariants live in
 `.cursor/rules/` and `AGENTS.md`. This file is **session state only** — update
 it when the working account, version, or next action changes.
+
+## HANDOFF — Jason Kennedy → Tom (2026-08-26)
+
+**Read this section first, then `## Where the work is tracked`.**
+
+### Where everything lives
+
+| | |
+|---|---|
+| Delivery board | Jira **[SDMAI](https://mirantis.jira.com/jira/software/projects/SDMAI)** — 54 issues, 7 epics (one per workstream), `Blocks` links wired |
+| Docs entry point | Confluence **[SDM AI Tools](https://mirantis.jira.com/wiki/spaces/~7120204a5a177ab1c4441ea53a5d4634c5a7ff/pages/7613874178/SDM+AI+Tools)** |
+| Program / status | Atlassian Home project **MIRAN5-157** "SDM AI Projects" (team: SDM AI) |
+| Salesforce access ticket | **[SC-5980](https://mirantis.jira.com/browse/SC-5980)** — API access granted; Daniil asked to close it 2026-08-12 |
+
+Confluence tree, all under *SDM AI Tools*:
+
+- **QBR Generator** — architecture, data-flow diagram, key contracts
+- **Compliance & data handling** — *unpublished draft; restrict before publishing*
+- **Test & validation plan** — phase reasoning and the traps
+- **Model bake-off** — empty table + scoring rubric fixed in advance
+- **Evidence pack for AI governance** — the ask, residual risk register
+- **Decision log** — 9 decisions with rationale, 3 still undecided
+- **Meeting notes & retrospectives**
+
+> **ACTION: move the Confluence tree out of Jason's personal space.** A personal
+> space is the wrong home for handed-off docs — Tom cannot own or reliably keep
+> pages there. Pick a shared space and move the whole tree.
+
+### State in one paragraph
+
+The deterministic QBR/SLA path works and is tagged `cleared-no-ai`. A
+de-identifying projection layer (`sf-sync/projection.py`, 31 passing tests)
+sits between the payload and any model; it strips 99% of the payload and all
+free text. **No model has ever been called** — no backend is registered,
+`review_available()` is False, and `/review` refuses any payload that is not a
+synthetic fixture. Phases 0–3 of `QBR-TEST-PLAN.md` are essentially done;
+Phase 4 onward needs a policy decision, not code.
+
+### The four things that actually matter next
+
+1. **SDMAI-52** — file the IT Jira POC submission per *AI Agent Development
+   Guidelines* §2. Ask IT to classify the tool first (§1 may exclude it as an
+   operator-driven assistant, which would shrink the whole compliance surface).
+2. **SDMAI-17** — Ollama listing under Responsible AI Dev Policy §5.1.1. Note
+   this is now *optional*: LiteLLM + the projection layer is the sanctioned
+   path, so Ollama is only needed for local model evaluation.
+3. **SDMAI-28** — Daniil's SLA table vs the Confluence contract table. He
+   answered on 2026-07-30 with a single combined OpsCare/Plus column; the wiki
+   keeps them distinct. Nobody has said which governs.
+4. **Reply to Daniil on SC-5980** and let him close it. Two of three questions
+   from the UAT comment are still unanswered: sandbox depth, and the auth model
+   for rollout. On the latter, *AI Agent Development Guidelines* §7 says agents
+   must not use individual employee credentials — so propose a dedicated
+   service account rather than asking an open question.
+
+### Who to talk to
+
+| Person | For |
+|---|---|
+| Daniil Gelfanov | Salesforce access, field map, SLA tables |
+| Ivan Groshev | The decision-maker. Authored the AI Agent Development Guidelines; closed VO-855 |
+| Kseniya Adamovich | Runs Vendor Onboarding initial review |
+| Alicja Kwiatkowski | Privacy; wrote the SC-5980 assessment that needs amending |
+| Nikolajs Lelejs / Pedro Sousa | Walked this exact path on VO-855 — worth asking what they'd do differently |
+
+### Non-negotiables
+
+- **Only `demo-*.json` fixtures may reach a model.** Enforced in code, not by
+  discipline: `/review` returns 403 otherwise.
+- **Org policy is no-auto-run** (`AGENTS.md`) — agents print commands, humans
+  run them. Relaxed to read-only commands during the 2026-08-26 session.
+- **The model never produces a number that appears on a slide.** Figures are
+  computed deterministically; the model only phrases them.
+- **`.env`, `accounts/*.json`, and `demo/meridian-financial-solutions.json`
+  never leave the machine** and never enter a commit, chat, or prompt.
+- **Precedent worth knowing:** VO-855 was *cancelled*, not approved — once the
+  team dropped an unapproved tool for an approved provider, IT determined no
+  full review was needed. Privacy's ask there was for "an additional layer in
+  structure that will enforce preprocessing", which is exactly what
+  `projection.py` is.
 
 ## Where we left off
 
@@ -59,8 +139,53 @@ audience.
 ## AI generator — compliance posture (2026-08-11)
 
 Working from `QBR-TEST-PLAN.md` + `CLAUDE-CODE-HANDOFF.md`. Phase 0 code
-remediation done; Phase 3 projection layer built. **AI-assisted work — record in
-SC-5980 and commit messages per §7.7; human review required per §6.4.**
+remediation done; Phase 3 projection layer built.
+
+### Governing documents — read these, not the handoff
+
+The handoff's policy citations were all wrong. Verified 2026-08-12 against source:
+
+| Handoff said | Substance | Actually |
+|---|---|---|
+| §5.1 corporate accounts only | correct | **§5.2** Approval and Onboarding of AI Tools |
+| §6.2 no DL software on workstations | correct | **§5.1** General Rules |
+| §7.7 record AI usage in Jira/commits | correct | **§5.5** + **§6.6** |
+| §6.4 human peer review | correct | **§5.5** Human Review and Documentation |
+| §10 "Tier 1 incident, 4-hour escalation to General Counsel" | **no such text** | unsourced — do not repeat |
+
+Sources:
+
+- **Responsible AI Development Policy** v1.2 (28.05.2026), Google Doc
+  `1ioRKwBt7PVmGlFLnGo2Z2_YdY01kRoIR8bBBQUw1qwI`. Scoped to *coding* (§1), so it
+  governs how this was built, not what the product does.
+- **AI Agent Development Guidelines**, Confluence `EP/7216267341`. Governs the
+  product. §2 = IT Jira POC submission. §3 restricts *production* agents to
+  OpenAI/Anthropic/Gemini via corporate accounts — **a local model is not an
+  approved production provider**. §14 already permits local build/test on
+  synthetic data without full review.
+- **Approved AI Tools**, Confluence `SEC/6576275691`. Ollama not listed.
+
+### Two findings that shape the ask
+
+1. **§5.1 mandates the projection layer.** "Data MUST be anonymized or
+   pseudonymized before entering into AI systems." The glossary defines
+   pseudonymization as reversible via a key not given to the receiving party —
+   which is exactly `projection.py` plus a sidecar-retained rehydration map.
+2. **§5.1.1 names "locally-run models"** as a legitimate engineering-workflow
+   category. The only unmet condition is being listed on the Approved AI Tools
+   page. So the ask is narrow: *list Ollama under §5.1.1*, not "permission to
+   experiment".
+
+**Approvers, per §5.1/§5.2:** installing a local model needs Cybersecurity Team +
+DPO. Any AI in a product/service/business operation also needs the AI Governance
+Committee (co-chaired by General Counsel and VP of AI Products). Alicja
+Kwiatkowski, who signed the SC-5980 assessment, is a contributor to the policy.
+
+**Precedent:** Confluence `LENS/6446809152` — Clemens Rothmann documents Ollama on
+macOS ARM for Lens Prism release-cycle validation, bound to `127.0.0.1:11434`,
+dummy API key. Predates the policy, so not an approval, but it is existing
+internal practice in a product team. Also settles the binding question: loopback.
+Ollama has **no authentication**, so the bind address is the whole access control.
 
 **Standing rule:** only `demo-*.json` from `scripts/make-sla-fixtures.py` may
 reach a model. Not `accounts/*`, not `demo/meridian-financial-solutions.json`,
@@ -95,10 +220,13 @@ Open, not decided unilaterally:
   commitments in a public repo. Private repo vs uncommitted config.
 - **LiteLLM is not a shortcut (confirmed 2026-08-11).** The Mirantis gateway
   proxies to Anthropic/OpenAI rather than serving an internal model. It passes
-  §5.1 (corporate not personal account) but fails the assessment's
-  no-third-party-vendors basis. §6.2 workstation approval applies to the local
-  model instead. Two separate tests — do not conflate them. Local Ollama remains
-  the plan until the gateway's clearance tier is established.
+  §5.2 (corporate not personal account) but fails the SC-5980 assessment's
+  no-third-party-vendors basis. §5.1's workstation-approval rule applies to the
+  local model instead. Two separate tests — do not conflate them.
+  **But note:** AI Agent Development Guidelines §3 restricts *production* agents
+  to OpenAI/Anthropic/Gemini, so the eventual production path is a cloud provider
+  *through the projection layer*, and the local model is an evaluation tool. This
+  inverts the original plan's assumption that local was the safe end state.
 - **0.2** `demo/meridian-financial-solutions.json` — note that the `.gitignore`
   entry is the *literal path*, so renaming it in place un-ignores it.
 
